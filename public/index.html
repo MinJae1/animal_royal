@@ -4,18 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>동물 배틀로얄</title>
+<script>try { const t = localStorage.getItem('ar:theme'); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
-/* 레이아웃: 상단 상태 바 + 왼쪽(지금 할 일, 지도) / 오른쪽(내 상태) + 하단 기록·채팅 탭. 밤의 숲 같은 단일 다크 톤. */
+/* 레이아웃: 상단 상태 바 + 왼쪽(지금 할 일, 지도) / 오른쪽(내 상태) + 하단 기록·채팅 탭.
+   테마: 어두운(밤의 숲) / 밝은(#e5e5e5 회색) 두 가지. 버튼으로 고르고, 고르지 않았으면 기기 설정을 따름. */
 :root {
   --bg: #12150f; --panel: #1b2017; --panel2: #232a1e; --line: #343d2c;
   --fg: #e7e9dc; --muted: #9aa38b; --accent: #f2a03d; --accent-ink: #1b1306;
   --danger: #e2574c; --ok: #7cc06a; --info: #6fb3d9; --violet: #b78be0;
+  --gold: #e5c76b; --sel-bg: #3a2b14; --off-stripe: #2b1a17; --ghost-bg: #24202c;
   --display: 'Black Han Sans', 'Noto Sans KR', sans-serif;
   --body: 'Noto Sans KR', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #e5e5e5; --panel: #f6f6f4; --panel2: #ececea; --line: #c8c8c2;
+  --fg: #1d211a; --muted: #5d6456; --accent: #b35f00; --accent-ink: #ffffff;
+  --danger: #c0392b; --ok: #3d8a2e; --info: #2a76a8; --violet: #7a4bb0;
+  --gold: #8a6a00; --sel-bg: #f6e2c6; --off-stripe: #e9d2cd; --ghost-bg: #ece4f5;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #e5e5e5; --panel: #f6f6f4; --panel2: #ececea; --line: #c8c8c2;
+    --fg: #1d211a; --muted: #5d6456; --accent: #b35f00; --accent-ink: #ffffff;
+    --danger: #c0392b; --ok: #3d8a2e; --info: #2a76a8; --violet: #7a4bb0;
+    --gold: #8a6a00; --sel-bg: #f6e2c6; --off-stripe: #e9d2cd; --ghost-bg: #ece4f5;
+    color-scheme: light;
+  }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -36,7 +55,7 @@ h2 { font-size: 20px; } h3 { font-size: 16px; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
 .btn.danger { border-color: var(--danger); color: var(--danger); }
-.btn.sel { border-color: var(--accent); background: #3a2b14; }
+.btn.sel { border-color: var(--accent); background: var(--sel-bg); }
 .btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 input[type=text], input[type=number], select, textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
 input[type=number] { width: 90px; font-family: var(--mono); }
@@ -81,8 +100,8 @@ button.loc:hover:not(:disabled) { border-color: var(--accent); }
 .loc .nm { font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
 .loc .who { font-size: 12px; color: var(--muted); }
 .loc.here { border-color: var(--info); box-shadow: inset 0 0 0 1px var(--info); }
-.loc.pick { border-color: var(--accent); background: #3a2b14; }
-.loc.off { opacity: .45; background: repeating-linear-gradient(135deg, var(--panel2) 0 8px, #2b1a17 8px 16px); text-decoration: line-through; }
+.loc.pick { border-color: var(--accent); background: var(--sel-bg); }
+.loc.off { opacity: .45; background: repeating-linear-gradient(135deg, var(--panel2) 0 8px, var(--off-stripe) 8px 16px); text-decoration: line-through; }
 
 /* 상태 카드 */
 .abil { border-left: 3px solid var(--violet); padding-left: 10px; }
@@ -104,16 +123,16 @@ button.loc:hover:not(:disabled) { border-color: var(--accent); }
 .log .t { font-family: var(--mono); color: var(--muted); font-size: 11px; margin-right: 6px; }
 .log .phase { color: var(--accent); font-weight: 700; margin-top: 6px; }
 .log .death, .log .danger { color: var(--danger); }
-.log .ability { color: var(--violet); } .log .item { color: #e5c76b; } .log .heal { color: var(--ok); }
+.log .ability { color: var(--violet); } .log .item { color: var(--gold); } .log .heal { color: var(--ok); }
 .log .ally { color: var(--info); } .log .end { color: var(--accent); font-weight: 700; }
-.log .warn { color: #e5c76b; } .log .betray { color: var(--danger); }
+.log .warn { color: var(--gold); } .log .betray { color: var(--danger); }
 .chatbox { display: flex; gap: 8px; margin-top: 8px; } .chatbox input { flex: 1; }
 table.god { border-collapse: collapse; width: 100%; font-size: 13px; }
 table.god th, table.god td { word-break: keep-all; border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: top; }
 table.god th { color: var(--muted); font-weight: 500; }
 .scroll { overflow-x: auto; }
 .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--danger); color: #fff; padding: 10px 16px; border-radius: 8px; max-width: calc(100% - 32px); }
-.ghost-banner { background: #24202c; border: 1px solid var(--violet); color: var(--violet); border-radius: 8px; padding: 10px 12px; }
+.ghost-banner { background: var(--ghost-bg); border: 1px solid var(--violet); color: var(--violet); border-radius: 8px; padding: 10px 12px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -150,6 +169,7 @@ function renderHome(err = '') {
   let last = null; try { last = localStorage.getItem('ar:last'); } catch {}
   $('#app').innerHTML = `
   <section class="hero">
+    <div style="display:flex;justify-content:flex-end">${themeBtn()}</div>
     <h1>동물 <span>배틀로얄</span></h1>
     <p>능력을 숨긴 채 가방 속 무기 하나로 9턴을 버티세요. 동맹을 맺고, 배신하고, 마지막까지 살아남는 한 마리가 승리합니다. 한 명이 방을 만들고 초대 링크를 공유하면 각자 휴대폰이나 PC로 접속해 함께 플레이합니다. 사회자 없이 서버가 판정하고, 제한 시간이 지나면 자동으로 진행됩니다.</p>
   </section>
@@ -265,7 +285,7 @@ function topHtml(v) {
   return `<div class="row"><div class="brand">동물 <span>배틀로얄</span></div>
     <span class="chip">방 <b class="mono">${v.code}</b></span>
     <button class="btn" style="padding:3px 10px;font-size:13px" onclick="copyLink('${esc(link)}')">초대 링크 복사</button>
-    <button class="btn" style="padding:3px 10px;font-size:13px" id="leaveBtn" onclick="leaveRoom()">나가기</button></div>
+    <button class="btn" style="padding:3px 10px;font-size:13px" id="leaveBtn" onclick="leaveRoom()">나가기</button>${themeBtn()}</div>
     <div class="row">
       <span class="chip hot">${v.overtime ? `🔥 연장전 ${v.turn - v.maxTurns}라운드 · ` : v.turn ? `${v.turn} / ${v.maxTurns}턴 · ` : ''}${PHASE[v.phase]}</span>
       <span class="chip" id="timer" hidden></span>
@@ -285,6 +305,16 @@ window.leaveRoom = async () => {
   if (S.es) S.es.close(); S.es = null; S.view = null;
   history.replaceState(null, '', location.pathname);
   renderHome();
+};
+function curTheme() {
+  return document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+}
+const themeBtn = () => `<button class="btn" style="padding:3px 10px;font-size:13px" onclick="toggleTheme()" aria-label="테마 바꾸기">${curTheme() === 'light' ? '🌙 어둡게' : '☀️ 밝게'}</button>`;
+window.toggleTheme = () => {
+  const t = curTheme() === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('ar:theme', t); } catch {}
+  document.querySelectorAll('[aria-label="테마 바꾸기"]').forEach((b) => (b.textContent = t === 'light' ? '🌙 어둡게' : '☀️ 밝게'));
 };
 window.copyLink = (link) => { navigator.clipboard.writeText(link).then(() => toast('초대 링크를 복사했습니다'), () => toast('복사하지 못했습니다: ' + link)); };
 
