@@ -264,7 +264,8 @@ function topHtml(v) {
   const me = v.me;
   return `<div class="row"><div class="brand">동물 <span>배틀로얄</span></div>
     <span class="chip">방 <b class="mono">${v.code}</b></span>
-    <button class="btn" style="padding:3px 10px;font-size:13px" onclick="copyLink('${esc(link)}')">초대 링크 복사</button></div>
+    <button class="btn" style="padding:3px 10px;font-size:13px" onclick="copyLink('${esc(link)}')">초대 링크 복사</button>
+    <button class="btn" style="padding:3px 10px;font-size:13px" id="leaveBtn" onclick="leaveRoom()">나가기</button></div>
     <div class="row">
       <span class="chip hot">${v.overtime ? `🔥 연장전 ${v.turn - v.maxTurns}라운드 · ` : v.turn ? `${v.turn} / ${v.maxTurns}턴 · ` : ''}${PHASE[v.phase]}</span>
       <span class="chip" id="timer" hidden></span>
@@ -272,6 +273,19 @@ function topHtml(v) {
       ${me.hp != null && v.phase !== 'lobby' ? `<span class="row" style="gap:6px">${hpBar(me.hp, me.maxHp)}<span class="mono">${me.hp}/${me.maxHp}</span></span>` : ''}` : ''}
     </div>`;
 }
+window.leaveRoom = async () => {
+  const v = S.view; if (!v) return;
+  const gone = v.isWatcher || v.phase === 'lobby';
+  const msg = v.isWatcher ? '관전을 그만할까요?'
+    : v.phase === 'lobby' ? (v.owner === v.me.num && v.players.length > 1 ? '방에서 나갈까요? 방장은 다음 사람에게 넘어갑니다.' : '방에서 나갈까요?')
+    : v.phase === 'ended' ? '처음 화면으로 갈까요?'
+    : '처음 화면으로 갈까요? 자리는 남아 있어서 같은 브라우저로 다시 들어오면 이어서 할 수 있어요. (그동안 시간이 지나면 자동으로 진행됩니다)';
+  if (!confirm(msg)) return;
+  if (gone) { await act('leave'); try { localStorage.removeItem('ar:' + S.code); localStorage.removeItem('ar:last'); } catch {} }
+  if (S.es) S.es.close(); S.es = null; S.view = null;
+  history.replaceState(null, '', location.pathname);
+  renderHome();
+};
 window.copyLink = (link) => { navigator.clipboard.writeText(link).then(() => toast('초대 링크를 복사했습니다'), () => toast('복사하지 못했습니다: ' + link)); };
 
 const pname = (v, num) => { const p = v.players.find((x) => x.num === num); return p ? `${p.num}번 ${esc(p.name)}` : `${num}번`; };

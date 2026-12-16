@@ -938,10 +938,25 @@ function broadcast(room) {
   }
 }
 
+// 나가기: 관전자는 바로 빠지고, 대기실의 참가자는 명단에서 빠짐(방장이면 다음 사람에게 넘김).
+// 게임이 시작된 뒤의 참가자는 화면만 나가고 자리는 남음(같은 브라우저로 다시 접속 가능).
+function leaveRoom(room, tok, p) {
+  if (room.watchers[tok]) { delete room.watchers[tok]; return; }
+  if (!p || room.phase !== 'lobby') return;
+  delete room.players[p.id];
+  pubLog(room, `${tag(p)}이(가) 방에서 나갔습니다.`);
+  if (room.ownerId === p.id) {
+    const next = Object.values(room.players).sort((a, b) => a.num - b.num)[0];
+    room.ownerId = next ? next.id : null;
+    if (next) pubLog(room, `${tag(next)}이(가) 새 방장이 되었습니다.`);
+  }
+}
+
 function addPlayer(room, name) {
   const id = token().slice(0, 10);
   const p = { id, token: token(), num: room.nextNum++, name, alive: true, hp: 60, maxHp: 60, inventory: [], weapon: null, armor: null, uses: {}, log: [], tf: {}, ally: null, location: null, move: null, night: null };
   room.players[id] = p;
+  if (!room.ownerId || !room.players[room.ownerId]) room.ownerId = id; // 방장이 없는 대기실이면 새로 온 사람이 방장
   priv(room, p, `[${p.num}번] ${name}(으)로 참가했습니다. 방장이 게임을 시작할 때까지 기다려주세요.`, 'info');
   pubLog(room, `${tag(p)}이(가) 입장했습니다.`);
   return p;
@@ -1006,6 +1021,7 @@ const server = http.createServer(async (req, res) => {
       const room = rooms[String(b.code || '').toUpperCase()]; if (!room) return json(res, 404, { error: '방을 찾을 수 없습니다.' });
       const watcher = room.watchers[b.token]; const p = watcher ? null : byToken(room, b.token);
       if (!watcher && !p) return json(res, 403, { error: '참가자 정보가 없습니다.' });
+      if (b.type === 'leave') { leaveRoom(room, b.token, p); broadcast(room); return json(res, 200, { ok: true }); }
       if (room.phase === 'ended' && b.type !== 'chat') return json(res, 400, { error: '게임이 끝났습니다.' });
       try { handleAction(room, p, watcher, b); } catch (err) { return json(res, 400, { error: err.message }); }
       broadcast(room);
