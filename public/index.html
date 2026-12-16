@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>동물 배틀로얄</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* 레이아웃: 상단 상태 바 + 왼쪽(지금 할 일, 지도) / 오른쪽(내 상태) + 하단 기록·채팅 탭. 밤의 숲 같은 단일 다크 톤. */
+:root {
+  --bg: #12150f; --panel: #1b2017; --panel2: #232a1e; --line: #343d2c;
+  --fg: #e7e9dc; --muted: #9aa38b; --accent: #f2a03d; --accent-ink: #1b1306;
+  --danger: #e2574c; --ok: #7cc06a; --info: #6fb3d9; --violet: #b78be0;
+  --display: 'Black Han Sans', 'Noto Sans KR', sans-serif;
+  --body: 'Noto Sans KR', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--body); }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-left)) 40px max(16px, env(safe-area-inset-right)); }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+h2 { font-size: 20px; } h3 { font-size: 16px; }
+.muted { color: var(--muted); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; transition: border-color .15s, background .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.btn.danger { border-color: var(--danger); color: var(--danger); }
+.btn.sel { border-color: var(--accent); background: #3a2b14; }
+.btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=text], input[type=number], select, textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+input[type=number] { width: 90px; font-family: var(--mono); }
+label.lab { font-size: 12px; color: var(--muted); letter-spacing: .06em; display: block; margin-bottom: 4px; }
+.err { color: var(--danger); min-height: 1.4em; font-size: 14px; }
+
+/* 홈 */
+.hero { padding: 40px 0 24px; }
+.hero h1 { font-size: clamp(40px, 8vw, 76px); line-height: 1; }
+.hero h1 span { color: var(--accent); }
+.hero p { max-width: 60ch; color: var(--muted); }
+.home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+
+/* 상단 바 */
+.topbar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; padding-block: 8px 16px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.brand { font-family: var(--display); font-size: 22px; }
+.brand span { color: var(--accent); }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; background: var(--panel); }
+.chip.hot { border-color: var(--accent); color: var(--accent); }
+.hp { width: 160px; height: 10px; background: var(--panel2); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+.hp i { display: block; height: 100%; background: var(--ok); }
+.hp.low i { background: var(--danger); }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* 지금 할 일 */
+.now { border-color: var(--accent); }
+.now h2 { color: var(--accent); }
+.bags { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
+.bags .btn { padding: 8px 0; font-family: var(--mono); }
+@media (max-width: 520px) { .bags { grid-template-columns: repeat(5, 1fr); } }
+
+/* 지도 */
+.map { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.map.g3 { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); }
+.map .hd { font-family: var(--display); color: var(--muted); font-size: 22px; display: flex; align-items: center; justify-content: center; }
+.loc .co { display: block; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.loc { position: relative; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--panel2); min-height: 64px; text-align: left; cursor: default; }
+button.loc { cursor: pointer; }
+button.loc:hover:not(:disabled) { border-color: var(--accent); }
+.loc .nm { font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
+.loc .who { font-size: 12px; color: var(--muted); }
+.loc.here { border-color: var(--info); box-shadow: inset 0 0 0 1px var(--info); }
+.loc.pick { border-color: var(--accent); background: #3a2b14; }
+.loc.off { opacity: .45; background: repeating-linear-gradient(135deg, var(--panel2) 0 8px, #2b1a17 8px 16px); text-decoration: line-through; }
+
+/* 상태 카드 */
+.abil { border-left: 3px solid var(--violet); padding-left: 10px; }
+.abil b { font-family: var(--display); font-weight: 400; font-size: 20px; color: var(--violet); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; }
+.tagw { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; margin: 2px 4px 2px 0; font-size: 13px; }
+.tagw.on { border-color: var(--accent); color: var(--accent); }
+
+.plist { display: flex; flex-direction: column; gap: 4px; }
+.plist div { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.dead { color: var(--muted); text-decoration: line-through; }
+
+/* 로그 / 채팅 */
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
+.tab { background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 12px; cursor: pointer; color: var(--muted); }
+.tab.on { border-color: var(--line); background: var(--panel2); color: var(--fg); }
+.log { max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 14px; padding-right: 4px; }
+.log .t { font-family: var(--mono); color: var(--muted); font-size: 11px; margin-right: 6px; }
+.log .phase { color: var(--accent); font-weight: 700; margin-top: 6px; }
+.log .death, .log .danger { color: var(--danger); }
+.log .ability { color: var(--violet); } .log .item { color: #e5c76b; } .log .heal { color: var(--ok); }
+.log .ally { color: var(--info); } .log .end { color: var(--accent); font-weight: 700; }
+.log .warn { color: #e5c76b; } .log .betray { color: var(--danger); }
+.chatbox { display: flex; gap: 8px; margin-top: 8px; } .chatbox input { flex: 1; }
+table.god { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.god th, table.god td { word-break: keep-all; border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: top; }
+table.god th { color: var(--muted); font-weight: 500; }
+.scroll { overflow-x: auto; }
+.toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--danger); color: #fff; padding: 10px 16px; border-radius: 8px; max-width: calc(100% - 32px); }
+.ghost-banner { background: #24202c; border: 1px solid var(--violet); color: var(--violet); border-radius: 8px; padding: 10px 12px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="toast" id="toast" hidden></div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const S = { code: null, token: null, view: null, es: null, tab: null, chatCh: 'public', drafts: {}, cache: {}, offset: 0 };
+const DEFAULT_LOCS = '트랙/스타디움, 호수, 예배실, 여자기숙사, 과학실험실, 메인 홀, 남자기숙사, 매점, 분수';
+const PHASE = { lobby: '대기실', bag: '가방 고르기', move: '이동', encounter: '조우', night: '밤', ended: '게임 종료' };
+const STAGE = { choose: '선제 행동 선택', respond: '동맹 제안 응답', combat: '전투', fleeOption: '도망 여부' };
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3500); }
+async function api(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || '요청 실패');
+  return j;
+}
+async function act(type, extra = {}) {
+  try { await api('/api/action', { code: S.code, token: S.token, type, ...extra }); return true; }
+  catch (e) { toast(e.message); return false; }
+}
+function saveSession() { try { localStorage.setItem('ar:' + S.code, S.token); localStorage.setItem('ar:last', S.code); } catch {} }
+function loadToken(code) { try { return localStorage.getItem('ar:' + code); } catch { return null; } }
+
+// ───────── 홈 ─────────
+function renderHome(err = '') {
+  const params = new URLSearchParams(location.search);
+  const inv = (params.get('room') || '').toUpperCase();
+  let last = null; try { last = localStorage.getItem('ar:last'); } catch {}
+  $('#app').innerHTML = `
+  <section class="hero">
+    <h1>동물 <span>배틀로얄</span></h1>
+    <p>능력을 숨긴 채 가방 속 무기 하나로 9턴을 버티세요. 동맹을 맺고, 배신하고, 마지막까지 살아남는 한 마리가 승리합니다. 한 명이 방을 만들고 초대 링크를 공유하면 각자 휴대폰이나 PC로 접속해 함께 플레이합니다. 사회자 없이 서버가 판정하고, 제한 시간이 지나면 자동으로 진행됩니다.</p>
+  </section>
+  <div class="home-grid">
+    <div class="panel stack">
+      <h2>참가하기</h2>
+      <div><label class="lab" for="jcode">방 코드</label><input type="text" id="jcode" maxlength="4" value="${esc(inv)}" placeholder="예: K7QX" style="text-transform:uppercase;width:100%"></div>
+      <div><label class="lab" for="jname">닉네임</label><input type="text" id="jname" maxlength="12" placeholder="최대 12자" style="width:100%"></div>
+      <div class="row"><button class="btn primary" id="joinBtn">참가하기</button><button class="btn" id="watchBtn">👀 관전하기</button></div>
+      <p class="muted" style="margin:0;font-size:13px">관전자는 모든 동물과 무기를 볼 수 있지만 게임에 관여할 수 없습니다. 게임 중에도 들어올 수 있어요.</p>
+      ${last && loadToken(last) ? `<button class="btn" id="resumeBtn">이전 방 ${esc(last)} 다시 접속</button>` : ''}
+    </div>
+    <div class="panel stack">
+      <h2>방 만들기</h2>
+      <div><label class="lab" for="cname">내 닉네임 (방장으로 참가)</label><input type="text" id="cname" maxlength="12" placeholder="최대 12자" style="width:100%"></div>
+      <div><label class="lab" for="clocs">장소 목록 (쉼표로 구분 · 9곳이면 A1~C3 격자로 표시)</label><textarea id="clocs" rows="3" style="width:100%">${DEFAULT_LOCS}</textarea></div>
+      <div class="row"><div><label class="lab" for="cturns">최대 턴</label><input type="number" id="cturns" min="4" max="15" value="9"></div></div>
+      <div><label class="lab">제한 시간 (초, 지나면 자동 진행)</label><div class="row">
+        <label class="row" style="gap:4px">가방 <input type="number" id="tBag" min="15" max="600" value="90"></label>
+        <label class="row" style="gap:4px">이동 <input type="number" id="tMove" min="15" max="600" value="90"></label>
+        <label class="row" style="gap:4px">조우 결정 <input type="number" id="tEnc" min="15" max="600" value="40"></label>
+        <label class="row" style="gap:4px">밤 <input type="number" id="tNight" min="15" max="600" value="120"></label></div></div>
+      <button class="btn primary" id="createBtn">방 만들기</button>
+      <p class="muted" style="margin:0;font-size:13px">방을 만든 사람은 1번 참가자이자 방장이 되어 게임 시작 버튼을 누릅니다. 장소 수는 최대 턴 수 이상이어야 합니다(마지막 턴에 한 곳만 남김).</p>
+    </div>
+  </div>
+  <p class="err" id="homeErr">${esc(err)}</p>`;
+  $('#joinBtn').onclick = async () => {
+    const code = $('#jcode').value.trim().toUpperCase(), name = $('#jname').value.trim();
+    try { const r = await api('/api/join', { code, name }); S.code = code; S.token = r.token; saveSession(); connect(); }
+    catch (e) { $('#homeErr').textContent = e.message; }
+  };
+  $('#watchBtn').onclick = async () => {
+    const code = $('#jcode').value.trim().toUpperCase(), name = $('#jname').value.trim();
+    try { const r = await api('/api/watch', { code, name }); S.code = code; S.token = r.token; saveSession(); connect(); }
+    catch (e) { $('#homeErr').textContent = e.message; }
+  };
+  $('#createBtn').onclick = async () => {
+    const locations = $('#clocs').value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+    const timers = { bag: +$('#tBag').value, move: +$('#tMove').value, enc: +$('#tEnc').value, night: +$('#tNight').value };
+    try { const r = await api('/api/create', { locations, maxTurns: Number($('#cturns').value), name: $('#cname').value.trim(), timers }); S.code = r.code; S.token = r.token; saveSession(); connect(); }
+    catch (e) { $('#homeErr').textContent = e.message; }
+  };
+  const rb = $('#resumeBtn'); if (rb) rb.onclick = () => { S.code = last; S.token = loadToken(last); connect(); };
+  if (inv && loadToken(inv)) { S.code = inv; S.token = loadToken(inv); connect(); }
+}
+
+function connect() {
+  if (S.es) S.es.close();
+  history.replaceState(null, '', '?room=' + S.code);
+  $('#app').innerHTML = '<p class="muted">접속 중…</p>';
+  S.cache = {};
+  const es = new EventSource(`/api/stream?code=${encodeURIComponent(S.code)}&token=${encodeURIComponent(S.token)}`);
+  S.es = es;
+  let got = false;
+  es.onmessage = (ev) => { got = true; S.view = JSON.parse(ev.data); S.offset = S.view.serverNow - Date.now(); render(); tick(); };
+  es.addEventListener('kicked', () => { es.close(); try { localStorage.removeItem('ar:' + S.code); } catch {} renderHome('방에서 나가게 되었습니다.'); });
+  es.onerror = () => { if (!got) { es.close(); try { localStorage.removeItem('ar:' + S.code); } catch {} renderHome('방에 접속할 수 없습니다. 코드가 맞는지 확인해주세요.'); } };
+}
+
+// ───────── 렌더 ─────────
+function shell() {
+  if ($('#gameRoot')) return;
+  S.cache = {};
+  $('#app').innerHTML = `
+  <div id="gameRoot">
+    <header class="topbar" id="top"></header>
+    <div class="grid">
+      <div class="stack">
+        <section class="panel now stack" id="now"></section>
+        <section class="panel stack" id="mapP"></section>
+      </div>
+      <div class="stack">
+        <section class="panel stack" id="side"></section>
+        <section class="panel stack" id="plist"></section>
+      </div>
+    </div>
+    <section class="panel" style="margin-top:16px">
+      <div class="tabs" id="tabs"></div>
+      <div class="log" id="logbox"></div>
+      <div class="chatbox" id="chatbox" hidden><input type="text" id="chatIn" maxlength="300" placeholder="메시지 입력 후 Enter"><button class="btn" id="chatSend">보내기</button></div>
+    </section>
+  </div>`;
+  const send = async () => { const i = $('#chatIn'); const text = i.value.trim(); if (!text) return; if (await act('chat', { channel: S.chatCh, text })) i.value = ''; };
+  $('#chatSend').onclick = send;
+  $('#chatIn').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) send(); };
+}
+
+function put(id, html) {
+  if (S.cache[id] === html) return false;
+  S.cache[id] = html; const el = document.getElementById(id); el.innerHTML = html; return true;
+}
+
+function render() {
+  shell();
+  const v = S.view;
+  put('top', topHtml(v));
+  if (put('now', v.isWatcher ? watchNowHtml(v) : nowHtml(v))) bindNow();
+  if (put('mapP', mapHtml(v))) bindMap();
+  put('side', v.isWatcher ? watchSideHtml(v) : sideHtml(v));
+  if (put('plist', plistHtml(v))) bindPlist();
+  renderTabs(v);
+}
+
+function hpBar(hp, max) {
+  const pct = Math.max(0, Math.min(100, (hp / max) * 100));
+  return `<span class="hp ${pct < 34 ? 'low' : ''}" title="${hp}/${max}"><i style="width:${pct}%"></i></span>`;
+}
+
+function topHtml(v) {
+  const link = `${location.origin}${location.pathname}?room=${v.code}`;
+  const me = v.me;
+  return `<div class="row"><div class="brand">동물 <span>배틀로얄</span></div>
+    <span class="chip">방 <b class="mono">${v.code}</b></span>
+    <button class="btn" style="padding:3px 10px;font-size:13px" onclick="copyLink('${esc(link)}')">초대 링크 복사</button></div>
+    <div class="row">
+      <span class="chip hot">${v.overtime ? `🔥 연장전 ${v.turn - v.maxTurns}라운드 · ` : v.turn ? `${v.turn} / ${v.maxTurns}턴 · ` : ''}${PHASE[v.phase]}</span>
+      <span class="chip" id="timer" hidden></span>
+      ${v.isWatcher ? `<span class="chip">👀 관전 중 · ${esc(v.watcherName)}</span>` : me ? `<span class="chip">[${me.num}번] ${esc(me.name)}${me.alive ? '' : ' 👻'}</span>
+      ${me.hp != null && v.phase !== 'lobby' ? `<span class="row" style="gap:6px">${hpBar(me.hp, me.maxHp)}<span class="mono">${me.hp}/${me.maxHp}</span></span>` : ''}` : ''}
+    </div>`;
+}
+window.copyLink = (link) => { navigator.clipboard.writeText(link).then(() => toast('초대 링크를 복사했습니다'), () => toast('복사하지 못했습니다: ' + link)); };
+
+const pname = (v, num) => { const p = v.players.find((x) => x.num === num); return p ? `${p.num}번 ${esc(p.name)}` : `${num}번`; };
+const optPlayers = (v, { self = false, dead = false, sel } = {}) => v.players.filter((p) => (dead || p.alive) && (self || !v.me || p.num !== v.me.num)).map((p) => `<option value="${p.num}" ${String(sel) === String(p.num) ? 'selected' : ''}>${p.num}번 ${esc(p.name)}${p.alive ? '' : ' 👻'}</option>`).join('');
+const optLocs = (v, sel, exclude) => v.locations.filter((l) => !v.forbidden.includes(l) && l !== exclude).map((l) => `<option ${l === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
+const D = (k, def = '') => (S.drafts[k] ?? def);
+
+// ───────── 플레이어: 지금 할 일 ─────────
+function nowHtml(v) {
+  const me = v.me;
+  if (v.phase === 'lobby') {
+    if (v.owner === me.num) return `<h2>방장 · 대기 중</h2><p>상단의 <b>초대 링크 복사</b>로 친구들을 부르고, 모이면 시작하세요. (2~19명, 능력은 랜덤 배정 · 박쥐와 박쥐매는 항상 함께 나옵니다)</p>
+      <button class="btn primary" id="ownerStart" ${v.players.length < 2 ? 'disabled' : ''}>게임 시작 (${v.players.length}명)</button>`;
+    return `<h2>대기 중</h2><p class="muted">방장(${pname(v, v.owner)})이 게임을 시작하면 능력이 배정됩니다. 지금 들어와 있는 사람: ${v.players.length}명</p>`;
+  }
+  if (v.phase === 'ended') return endedHtml(v);
+  if (v.phase === 'bag') {
+    let h = '';
+    if (!me.bag) {
+      h += `<h2>가방 고르기</h2><p class="muted" style="margin:0">1~50 중 하나를 고르세요. 이미 누가 가져간 번호는 고를 수 없습니다.</p><div class="bags">`;
+      for (let n = 1; n <= 50; n++) h += `<button class="btn" data-bag="${n}" ${v.bagTaken.includes(n) ? 'disabled' : ''}>${n}</button>`;
+      h += '</div>';
+    } else h += `<h2>가방을 열었습니다</h2><p>${me.bag}번 가방: <b>${esc(me.weapon || me.armor)}</b>. 다른 사람들을 기다리는 중…</p>`;
+    if (me.ability === 'bathawk' && (!me.batTurns || me.batTurns.length !== 3)) {
+      const sel = D('bat', []);
+      h += `<h3>🦅 박쥐 탈출 턴 정하기</h3><p class="muted" style="margin:0">서로 붙어있지 않은 턴 3개 (마지막 ${v.maxTurns}턴 제외)</p><div class="row">`;
+      for (let t = 1; t < v.maxTurns; t++) h += `<button class="btn ${sel.includes(t) ? 'sel' : ''}" data-batt="${t}">${t}턴</button>`;
+      h += `</div><button class="btn primary" id="batSubmit">확정</button>`;
+    } else if (me.batTurns && me.batTurns.length === 3 && me.ability === 'bathawk') h += `<p class="muted">박쥐 턴: ${me.batTurns.join(', ')}턴</p>`;
+    return h;
+  }
+  if (!me.alive) return `<div class="ghost-banner">👻 당신은 유령입니다. 남은 사람들의 싸움을 지켜보며 유령 채팅에서 다른 유령들과 이야기할 수 있습니다.</div>${encWatch(v)}`;
+  if (v.phase === 'move' && v.overtime) {
+    const done = !!me.moveSel;
+    return `<h2>🔥 연장전 · 선착순</h2>
+      <p style="margin:0">남은 모두가 <b>${esc(v.arena)}</b>에서 맞붙습니다. <b>준비 완료를 먼저 누른 사람</b>이 선제행동권을 가집니다. 숨기·도망·새 동맹은 할 수 없고, 한 명이 남거나 동맹 2명만 남을 때까지 계속됩니다.</p>
+      ${me.allyInfo ? `<p>🤝 동맹 ${pname(v, me.allyInfo.num)}: ${me.allyInfo.move ? '준비 완료' : '아직 준비 안 함'}</p>` : ''}
+      <div class="row"><button class="btn primary" id="otReady" ${done ? 'disabled' : ''}>${done ? '준비 완료 ✓' : '준비 완료!'}</button>
+      ${me.ability === 'bear' && !done && me.uses.bear > 0 ? `<label class="row"><input type="checkbox" id="bearChk" data-draft="bear" ${D('bear') ? 'checked' : ''}> 🐻 공격력 +10 (남은 ${me.uses.bear}회)</label>` : ''}</div>`;
+  }
+  if (v.phase === 'move') {
+    const sel = D('loc', me.moveSel ? me.moveSel.loc : '');
+    const bearOn = me.moveSel && me.moveSel.bear;
+    let h = `<h2>${v.turn}턴 · 어디로 갈까요?</h2>
+      <p class="muted" style="margin:0">아래 지도에서 장소를 누르고 행동번호(1~50)를 적으세요. 마주친 상대와 숫자 차이가 25 미만이면 큰 쪽, 25 이상이면 작은 쪽이 먼저 행동합니다.</p>
+      <div class="row"><span>선택한 장소: <b>${sel ? esc(sel) : '—'}</b></span>
+      <label class="lab" for="actNum" style="margin:0 0 0 8px">행동번호</label><input type="number" id="actNum" min="1" max="50" data-draft="act" value="${esc(D('act', me.moveSel ? me.moveSel.act : ''))}"></div>`;
+    if (me.ability === 'bear') h += `<label class="row"><input type="checkbox" id="bearChk" data-draft="bear" ${bearOn || D('bear') ? 'checked' : ''} ${bearOn || !(me.uses.bear > 0) ? 'disabled' : ''}> 🐻 이번 턴 공격력 +10 사용 (남은 ${me.uses.bear}회)</label>`;
+    if (me.bearActive) h += `<p class="muted" style="margin:0">🐻 이번 턴 공격력 +10 적용 중</p>`;
+    if (me.ability === 'sloth' && !me.slothActive && me.uses.sloth > 0) h += `<button class="btn" id="slothBtn">🦥 모두의 행선지 엿보기 (남은 ${me.uses.sloth}회)</button>`;
+    if (me.peek) h += `<div><h3>🦥 지금까지 제출된 행선지</h3>${me.peek.length ? me.peek.map((p) => `<div>${p.num}번 ${esc(p.name)} → <b>${esc(p.loc)}</b></div>`).join('') : '<p class="muted">아직 아무도 제출하지 않았습니다.</p>'}</div>`;
+    if (me.allyInfo) h += `<p>🤝 동맹 ${pname(v, me.allyInfo.num)}: ${me.allyInfo.move ? `<b>${esc(me.allyInfo.move.loc)}</b>(으)로 제출함` : '아직 제출 안 함'} · 다른 곳으로 가면 동맹이 깨집니다.</p>`;
+    h += `<div class="row"><button class="btn primary" id="moveSubmit">${me.moveSel ? '다시 제출' : '제출'}</button>${me.moveSel ? `<span class="muted">제출됨: ${esc(me.moveSel.loc)} / ${me.moveSel.act}</span>` : ''}</div>`;
+    return h;
+  }
+  if (v.phase === 'encounter') return encHtml(v);
+  if (v.phase === 'night') return nightHtml(v);
+  return '';
+}
+
+function encWatch(v) {
+  if (!v.enc) return '<p class="muted">진행 중인 조우가 없습니다.</p>';
+  return `<p>👀 <b>${esc(v.enc.loc)}</b>에서 ${pname(v, v.enc.a)}와(과) ${pname(v, v.enc.b)}이(가) 마주친 상황입니다. (지금 ${pname(v, v.enc.actor)} 차례 · 대기 중인 조우 ${v.enc.queue}건)</p>`;
+}
+
+function encHtml(v) {
+  const e = v.enc, me = v.me;
+  if (!e) return '<h2>조우</h2><p class="muted">처리 중…</p>';
+  const mine = e.a === me.num || e.b === me.num;
+  if (!mine) return `<h2>조우 진행 중</h2>${encWatch(v)}<p class="muted">기록 탭에서 상황을 지켜보세요.</p>`;
+  const opp = e.a === me.num ? e.b : e.a;
+  const myTurn = e.actor === me.num;
+  let h = `<h2>⚔ ${pname(v, opp)}와(과) 마주쳤다!</h2><p class="muted" style="margin:0">장소: ${esc(e.loc)}</p>`;
+  if (!myTurn) return h + `<p>상대의 결정을 기다리는 중…</p>`;
+  const fleeSel = `<select id="fleeLoc">${optLocs(v, D('flee'), me.location)}</select>`;
+  if (e.stage === 'choose') h += `<p>당신이 선제행동권을 가졌습니다.</p><div class="row">
+      ${v.turn >= v.maxTurns ? '' : `<button class="btn" data-enc="choose:propose" ${e.canPropose ? '' : 'disabled title="둘 중 누군가 이미 동맹이 있습니다"'}>🤝 동맹 제안</button>`}
+      <button class="btn primary" data-enc="choose:attack">⚔ 공격</button>
+      ${v.overtime ? '' : '<button class="btn" data-enc="choose:hide">🌿 숨는다</button>'}</div>`;
+  if (e.stage === 'respond') h += `<p>상대가 동맹을 제안했습니다.</p><div class="row">
+      <button class="btn" data-enc="respond:accept">🤝 수락</button>
+      ${v.overtime ? '' : '<button class="btn" data-enc="respond:reject">✋ 거절</button>'}
+      <button class="btn primary" data-enc="respond:attack">⚔ 공격</button></div>`;
+  if (e.stage === 'combat') {
+    const c = e.combat || {};
+    if (c.mustFlee) h += `<p style="color:var(--danger)">당신은 한 번 죽었다 되살아났습니다. 도망칠 수밖에 없습니다!</p><div class="row">${fleeSel}<button class="btn primary" id="fleeBtn">도망친다</button></div>`;
+    else {
+      h += `<p>${c.stunAgain ? '⚡ 상대가 기절해 있습니다. 한 번 더 공격!' : '당신이 공격할 차례입니다.'} 전투숫자(1~50)를 정하세요. 판정 숫자(1~50 무작위)와 차이가 클수록 강하게 들어갑니다.</p>
+      <div class="row"><input type="number" id="strikeNum" min="1" max="50" data-draft="strike" value="${esc(D('strike'))}"><button class="btn primary" id="strikeBtn">공격</button></div>`;
+      if (c.canFlee && me.fleeLocs.length) h += `<div class="row"><span class="muted">또는</span>${fleeSel}<button class="btn" id="fleeBtn">이곳으로 도망친다</button></div>`;
+    }
+  }
+  if (e.stage === 'fleeOption') h += `<p>차이가 30 이상! 상대가 반격하기 전에 도망칠 수 있습니다.</p><div class="row">${fleeSel}<button class="btn" id="fleeAfter">도망친다</button><button class="btn primary" data-enc="after:stay">계속 싸운다</button></div>`;
+  return h;
+}
+
+function nightHtml(v) {
+  const me = v.me, done = me.nightSel && me.nightSel.done;
+  const ab = me.ability, abInfo = v.abilities[ab];
+  let h = `<h2>🌙 ${v.overtime ? `연장전 ${v.turn - v.maxTurns}라운드` : `${v.turn}턴`}의 밤</h2><p class="muted" style="margin:0">무기 교체, 능력 사용, 비밀행동을 정하고 제출하세요. 모두 제출하면 밤이 끝납니다. 그 전까지는 고쳐서 다시 제출할 수 있습니다.</p>`;
+  const weapons = me.inventory.filter((w) => !(v.weapons[w] || {}).armor), armors = me.inventory.filter((w) => (v.weapons[w] || {}).armor);
+  h += `<div class="row"><div><label class="lab" for="eqW">장착 무기</label><select id="eqW"><option value="">맨손</option>${weapons.map((w) => `<option ${w === me.weapon ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></div>
+    <div><label class="lab" for="eqA">장착 방어구</label><select id="eqA"><option value="">없음</option>${armors.map((w) => `<option ${w === me.armor ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></div></div>`;
+  const targetForm = (key, prefix, extra = {}) => {
+    if (key === 'boa') return `<div class="stack" style="gap:6px">${[1, 2].map((i) => `<div class="row"><select data-draft="${prefix}p${i}"><option value="">(선택 안 함)</option>${optPlayers(v, { self: true, sel: D(prefix + 'p' + i) })}</select> → <select data-draft="${prefix}l${i}">${optLocs(v, D(prefix + 'l' + i))}</select></div>`).join('')}</div>`;
+    const self = key === 'deer', dead = key === 'dog';
+    let s = `<div class="row"><select data-draft="${prefix}t"><option value="">대상 선택</option>${optPlayers(v, { self, dead, sel: D(prefix + 't') })}</select>`;
+    if (key === 'deer') s += `<label class="row" style="gap:4px">횟수 <input type="number" min="1" max="${extra.max || 1}" data-draft="${prefix}c" value="${esc(D(prefix + 'c', 1))}"></label>`;
+    return s + '</div>';
+  };
+  const NIGHT = ['dog', 'monkey', 'lion', 'cheetah', 'deer', 'boa', 'skunk'];
+  if (NIGHT.includes(ab)) {
+    const used = me.nightSel && me.nightSel.ability ? (me.nightSel.ability.count || 1) : 0;
+    const left = me.uses[ab] || 0;
+    h += `<div class="stack" style="gap:6px"><h3>능력: ${abInfo.name} <span class="muted">(남은 ${left}회)</span></h3>`;
+    h += left > 0 || used ? `<label class="row"><input type="checkbox" data-draft="useAb" ${D('useAb', !!used) ? 'checked' : ''}> 이번 밤에 사용</label>${targetForm(ab, 'ab', { max: Math.max(1, left + used) })}` : '<p class="muted">더 쓸 수 없습니다.</p>';
+    h += '</div>';
+  }
+  if (ab === 'parrot') {
+    const b = me.borrowed;
+    h += `<div class="stack" style="gap:6px"><h3>능력: 앵무새 <span class="muted">(남은 ${me.uses.parrot}회)</span></h3>`;
+    if (b && b.rolledTurn === v.turn) {
+      h += `<p>🦜 이번 밤에 <b>${esc(b.name)}</b>의 능력을 흉내 냈습니다.</p>`;
+      if (b.manual) h += `<label class="row"><input type="checkbox" data-draft="useBr" ${D('useBr') ? 'checked' : ''}> 흉내 낸 능력 사용</label>${targetForm(b.ability, 'br', { max: 1 })}`;
+    } else if (me.uses.parrot > 0 && !done) h += `<button class="btn" id="parrotBtn">🦜 랜덤 능력 흉내 내기</button>`;
+    h += '</div>';
+  }
+  if (me.ally) {
+    h += `<div class="stack" style="gap:6px"><h3>비밀행동 · 동맹 ${pname(v, me.ally)}</h3>
+      <select data-draft="betray"><option value="">하지 않음</option>
+      <option value="attack" ${D('betray') === 'attack' ? 'selected' : ''}>🗡️ 몰래 공격 (0~10: 20뎀 / 11~30: 40뎀 / 31↑: 즉사, 준 데미지 절반만큼 체력·최대체력 증가)</option>
+      <option value="swap" ${D('betray') === 'swap' ? 'selected' : ''}>🔁 무기 몰래 바꿔치기</option>
+      <option value="dissolve" ${D('betray') === 'dissolve' ? 'selected' : ''}>✂️ 몰래 동맹 해체</option></select>
+      ${D('betray') === 'attack' ? `<div class="row">전투숫자 <input type="number" min="1" max="50" data-draft="betrayNum" value="${esc(D('betrayNum'))}"></div>` : ''}</div>`;
+  }
+  h += `<div class="row"><button class="btn primary" id="nightSubmit">${done ? '다시 제출' : '밤 행동 제출'}</button>${done ? '<span class="muted">제출 완료 · 다른 사람을 기다리는 중</span>' : ''}</div>`;
+  return h;
+}
+
+function endedHtml(v) {
+  const r = v.result || {};
+  const wins = new Set(r.winners || []);
+  const ws = v.players.filter((p) => wins.has(p.num));
+  return `<h2>🏁 게임 종료</h2>
+    <p style="font-size:18px;margin:0">${ws.length ? '🏆 우승: ' + ws.map((p) => `<b>${p.num}번 ${esc(p.name)}</b> (${esc(p.abilityName)})`).join(', ') : '우승자 없음'}</p>
+    <p class="muted" style="margin:0">${esc(r.reason || '')}</p>${resultTable(v)}`;
+}
+function resultTable(v) {
+  const wins = new Set((v.result || {}).winners || []);
+  const bagOf = {}; (v.bags || []).forEach((b) => { if (b.by) bagOf[b.by] = b; });
+  return `<div class="scroll"><table class="god"><thead><tr><th>#</th><th>이름</th><th>동물</th><th>가방</th><th>마지막 무기</th><th>결과</th><th>킬</th></tr></thead><tbody>${v.players.map((p) => `
+    <tr class="${p.alive ? '' : 'dead'}"><td class="mono">${p.num}</td><td>${wins.has(p.num) ? '🏆 ' : ''}${esc(p.name)}</td><td>${esc(p.abilityName || '')}</td>
+    <td>${bagOf[p.num] ? `<span class="mono">${bagOf[p.num].n}</span> ${esc(bagOf[p.num].w)}` : '—'}</td>
+    <td>${esc(p.weapon || '맨손')}${p.armor ? ' / ' + esc(p.armor) : ''}</td><td>${p.alive ? '생존' : '👻 사망'}</td><td class="mono">${p.kills}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+function bindNow() {
+  if (S.view.isWatcher) return;
+  const v = S.view;
+  document.querySelectorAll('#now [data-draft]').forEach((el) => {
+    const ev = el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input';
+    el.addEventListener(ev, () => { S.drafts[el.dataset.draft] = el.type === 'checkbox' ? el.checked : el.value; if (el.tagName === 'SELECT' && el.dataset.draft === 'betray') { S.cache.now = null; render(); } });
+  });
+  document.querySelectorAll('#now [data-bag]').forEach((b) => (b.onclick = () => act('bag', { n: Number(b.dataset.bag) })));
+  document.querySelectorAll('#now [data-batt]').forEach((b) => (b.onclick = () => {
+    const t = Number(b.dataset.batt); let sel = D('bat', []).slice();
+    sel = sel.includes(t) ? sel.filter((x) => x !== t) : sel.concat(t).slice(-3); S.drafts.bat = sel; S.cache.now = null; render();
+  }));
+  const os = $('#ownerStart'); if (os) os.onclick = () => act('start');
+  const bs = $('#batSubmit'); if (bs) bs.onclick = () => act('batturns', { turns: D('bat', []) });
+  const ms = $('#moveSubmit'); if (ms) ms.onclick = async () => {
+    const loc = D('loc', v.me.moveSel && v.me.moveSel.loc); const a = Number($('#actNum').value);
+    if (!loc) return toast('지도에서 장소를 골라주세요.');
+    if (await act('move', { loc, act: a, bear: !!D('bear') })) { S.drafts.bear = false; }
+  };
+  const ot = $('#otReady'); if (ot) ot.onclick = () => act('move', { bear: !!D('bear') });
+  const sl = $('#slothBtn'); if (sl) sl.onclick = () => act('sloth');
+  document.querySelectorAll('#now [data-enc]').forEach((b) => (b.onclick = () => {
+    const [type, choice] = b.dataset.enc.split(':');
+    if (type === 'after') act('after', {}); else act(type, { choice });
+  }));
+  const sb = $('#strikeBtn'); if (sb) sb.onclick = async () => { if (await act('strike', { num: Number($('#strikeNum').value) })) S.drafts.strike = ''; };
+  const fb = $('#fleeBtn'); if (fb) fb.onclick = () => act('strike', { flee: $('#fleeLoc').value });
+  const fa = $('#fleeAfter'); if (fa) fa.onclick = () => act('after', { flee: $('#fleeLoc').value });
+  const eqW = $('#eqW'); if (eqW) eqW.onchange = () => act('equip', { item: eqW.value, slot: 'weapon' });
+  const eqA = $('#eqA'); if (eqA) eqA.onchange = () => act('equip', { item: eqA.value, slot: 'armor' });
+  const pb = $('#parrotBtn'); if (pb) pb.onclick = () => act('parrot');
+  const ns = $('#nightSubmit'); if (ns) ns.onclick = () => {
+    const me = v.me; const body = {};
+    const build = (key, prefix) => key === 'boa'
+      ? { type: 'boa', places: [1, 2].map((i) => ({ num: Number(D(prefix + 'p' + i)) || 0, loc: D(prefix + 'l' + i) || v.locations.filter((l) => !v.forbidden.includes(l))[0] })).filter((x) => x.num) }
+      : { type: key, target: Number(D(prefix + 't')) || 0, count: Number(D(prefix + 'c', 1)) };
+    if (D('useAb', !!(me.nightSel && me.nightSel.ability))) body.ability = build(me.ability, 'ab');
+    if (D('useBr') && me.borrowed) body.borrowed = build(me.borrowed.ability, 'br');
+    if (D('betray')) body.betray = { type: D('betray'), num: Number(D('betrayNum')) };
+    act('night', body);
+  };
+}
+
+// ───────── 지도 ─────────
+function mapHtml(v) {
+  const me = v.me; const canPick = me && me.alive && v.phase === 'move' && !v.overtime;
+  const sel = canPick ? D('loc', me.moveSel ? me.moveSel.loc : '') : null;
+  const who = {};
+  if (v.isWatcher || v.phase === 'ended') v.players.forEach((p) => { if (p.alive && p.location) (who[p.location] = who[p.location] || []).push(p.num); });
+  const g3 = v.locations.length === 9;
+  let h = `<div class="row" style="justify-content:space-between"><h2>지도</h2><span class="muted" style="font-size:13px">⛔ 금지구역 ${v.forbidden.length}곳${me && me.location ? ` · 현재 위치 <b>${esc(me.location)}</b>` : ''}</span></div><div class="map ${g3 ? 'g3' : ''}">`;
+  if (g3) h += '<div></div>' + ['A', 'B', 'C'].map((c) => `<div class="hd">${c}</div>`).join('');
+  for (const [i, l] of v.locations.entries()) {
+    if (g3 && i % 3 === 0) h += `<div class="hd">${i / 3 + 1}</div>`;
+    const off = v.forbidden.includes(l);
+    const cls = ['loc', off ? 'off' : '', me && me.location === l ? 'here' : '', sel === l ? 'pick' : ''].join(' ');
+    const inner = `${g3 ? `<span class="co">${'ABC'[i % 3]}${Math.floor(i / 3) + 1}</span>` : ''}<div class="nm">${esc(l)}</div><div class="who">${off ? '금지구역' : who[l] ? who[l].map((n) => n + '번').join(' ') : me && me.location === l ? '여기 있음' : ''}</div>`;
+    h += canPick ? `<button class="${cls}" data-loc="${esc(l)}" ${off ? 'disabled' : ''}>${inner}</button>` : `<div class="${cls}">${inner}</div>`;
+  }
+  return h + '</div>';
+}
+function bindMap() { document.querySelectorAll('#mapP [data-loc]').forEach((b) => (b.onclick = () => { S.drafts.loc = b.dataset.loc; S.cache.mapP = null; S.cache.now = null; render(); })); }
+
+// ───────── 내 상태 ─────────
+function sideHtml(v) {
+  const me = v.me;
+  if (!me.ability) return `<h2>내 정보</h2><p>[${me.num}번] ${esc(me.name)}</p><p class="muted">게임이 시작되면 능력이 공개됩니다.</p>`;
+  const a = v.abilities[me.ability];
+  const uses = Object.entries(me.uses || {}).map(([k, n]) => `${v.abilities[k].name} ${n}회`).join(', ');
+  const wInfo = (w) => { const x = v.weapons[w] || {}; return x.mul ? `×${x.mul}` : x.add ? `+${x.add}` : x.note ? x.note : '보정 없음'; };
+  return `<h2>내 정보</h2>
+    <div class="abil"><b>${a.name}</b> <span class="muted">${a.kind}</span><p style="margin:4px 0 0;font-size:14px">${esc(a.desc)}</p></div>
+    <dl class="kv">
+      <dt>체력</dt><dd class="mono">${me.hp} / ${me.maxHp}</dd>
+      ${uses ? `<dt>남은 능력</dt><dd>${uses}</dd>` : ''}
+      ${me.ability === 'cat' ? `<dt>부활</dt><dd>${me.catUsed ? '사용함' : '남아 있음'}</dd>` : ''}
+      ${me.batTurns && me.batTurns.length ? `<dt>박쥐 턴</dt><dd>${me.batTurns.join(', ')}턴</dd>` : ''}
+      ${me.borrowed ? `<dt>흉내</dt><dd>${esc(me.borrowed.name)} (${me.borrowed.turn}턴 적용)</dd>` : ''}
+      <dt>무기</dt><dd>${me.weapon ? `${esc(me.weapon)} <span class="muted">${esc(wInfo(me.weapon))}</span>` : '맨손'}</dd>
+      <dt>방어구</dt><dd>${me.armor ? `${esc(me.armor)} <span class="muted">${esc(wInfo(me.armor))}</span>` : '없음'}</dd>
+      <dt>소지품</dt><dd>${me.inventory.map((w) => `<span class="tagw ${w === me.weapon || w === me.armor ? 'on' : ''}">${esc(w)}</span>`).join('') || '—'}</dd>
+      <dt>동맹</dt><dd>${me.ally ? pname(v, me.ally) : '없음'}</dd>
+      <dt>킬</dt><dd class="mono">${me.kills}</dd>
+    </dl>`;
+}
+
+function plistHtml(v) {
+  let h = `<h2>참가자 <span class="muted" style="font-size:14px">${v.players.filter((p) => p.alive).length}명 생존</span></h2><div class="plist">`;
+  const showReady = ['bag', 'move', 'night'].includes(v.phase);
+  for (const p of v.players) {
+    const right = [];
+    if (showReady && p.alive) right.push(p.ready ? '✅' : '⏳');
+    if (p.num === v.owner) right.push('<span class="muted" style="font-size:12px">방장</span>');
+    if (v.phase === 'lobby' && v.me && v.me.num === v.owner && p.num !== v.owner) right.push(`<button class="btn danger" style="padding:2px 8px;font-size:12px" data-kick="${p.num}">내보내기</button>`);
+    h += `<div><span class="${p.alive ? '' : 'dead'}">${p.num}번 ${esc(p.name)}${p.alive ? '' : ' 👻'}</span><span class="row" style="gap:6px">${right.join('')}</span></div>`;
+  }
+  if (v.watchers && v.watchers.length) h += `<div class="muted" style="font-size:13px">👀 관전자 ${v.watchers.length}명: ${v.watchers.map(esc).join(', ')}</div>`;
+  return h + '</div>';
+}
+function bindPlist() {
+  document.querySelectorAll('[data-kick]').forEach((b) => (b.onclick = () => act('kick', { num: Number(b.dataset.kick) })));
+}
+
+// ───────── 관전자 ─────────
+function watchNowHtml(v) {
+  if (v.phase === 'ended') return endedHtml(v);
+  let h = `<h2>👀 관전 중</h2>`;
+  if (v.phase === 'lobby') return h + `<p class="muted">방장이 게임을 시작하면 모든 참가자의 동물과 무기가 보입니다. 게임에는 관여할 수 없어요.</p>`;
+  const waiting = v.players.filter((p) => p.alive && !p.ready).map((p) => p.num + '번');
+  if (['bag', 'move', 'night'].includes(v.phase)) h += `<p>${PHASE[v.phase]} 단계 · 아직 제출 안 함: ${waiting.length ? waiting.join(', ') : '없음'}</p>`;
+  if (v.phase === 'encounter' && v.enc) h += `<p>⚔ <b>${esc(v.enc.loc)}</b>: ${pname(v, v.enc.a)} vs ${pname(v, v.enc.b)} · ${STAGE[v.enc.stage]} · ${pname(v, v.enc.actor)} 차례 · 남은 조우 ${v.enc.queue}건</p>`;
+  const s = v.secret || {};
+  h += `<dl class="kv" style="font-size:13px"><dt>박쥐 턴</dt><dd>${(s.batTurns || []).join(', ') || '—'}</dd>
+    <dt>무기 상자</dt><dd>${s.weaponTurn}턴 ${esc(s.weaponLoc || '')} · ${esc(s.weaponItem)}</dd><dt>치유의 샘</dt><dd>${s.healTurn}턴 ${esc(s.healLoc || '')}</dd>
+    <dt>독 대기</dt><dd>${(s.poisons || []).map((n) => n + '번').join(', ') || '—'}</dd><dt>보아뱀 배치</dt><dd>${(s.boa || []).map((b) => `${b.num}번→${esc(b.loc)}`).join(', ') || '—'}</dd>
+    <dt>박쥐매 킬</dt><dd>${s.batHawkKills ?? 0}</dd></dl>
+    <p class="muted" style="margin:0;font-size:13px">판정 기록 탭에서 전투 숫자와 데미지 계산을 볼 수 있어요.</p>`;
+  return h;
+}
+function watchSideHtml(v) {
+  if (v.phase === 'lobby') return `<h2>전체 현황</h2><p class="muted">게임이 시작되면 모든 참가자의 동물·체력·무기가 여기에 보입니다.</p>`;
+  return `<h2>${v.phase === 'ended' ? '최종 상태' : '전체 현황'}</h2>${godTable(v)}`;
+}
+function godTable(v) {
+  let h = `<div class="scroll"><table class="god"><thead><tr><th>#</th><th>이름</th><th>동물</th><th>체력</th><th>무기/방어구</th><th>위치</th><th>동맹</th></tr></thead><tbody>`;
+  for (const p of v.players) {
+    h += `<tr class="${p.alive ? '' : 'dead'}"><td class="mono">${p.num}</td><td>${esc(p.name)}${p.alive ? '' : ' 👻'}</td><td>${esc(p.abilityName || '')}${p.borrowed ? `<br><span class="muted">흉내:${esc(p.borrowed.name)}</span>` : ''}</td>
+      <td class="mono">${p.hp}/${p.maxHp}</td><td>${esc(p.weapon || '맨손')}${p.armor ? ' / ' + esc(p.armor) : ''}<br><span class="muted" style="font-size:12px">${esc((p.inventory || []).join(', '))}</span></td>
+      <td>${esc(p.location || '')}${p.moveSel ? `<br><span class="muted">→${esc(p.moveSel.loc)}${p.moveSel.act ? ' #' + p.moveSel.act : ''}</span>` : ''}</td><td>${p.ally ? p.ally + '번' : ''}</td></tr>`;
+  }
+  return h + '</tbody></table></div>';
+}
+
+// 남은 시간 표시
+function tick() {
+  const el = document.getElementById('timer'); const v = S.view; if (!el || !v) return;
+  if (!v.deadline || v.phase === 'lobby' || v.phase === 'ended') { el.hidden = true; return; }
+  const left = Math.max(0, Math.ceil((v.deadline - (Date.now() + (S.offset || 0))) / 1000));
+  el.hidden = false; el.textContent = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  el.style.color = left <= 10 ? 'var(--danger)' : '';
+}
+setInterval(tick, 1000);
+
+// ───────── 탭 (기록 / 채팅) ─────────
+function renderTabs(v) {
+  const tabs = [['pub', '공개 기록']];
+  if (v.me) tabs.push(['mine', '내 비밀 기록']);
+  if (v.isWatcher) tabs.push(['host', '판정 기록']);
+  tabs.push(['chat', '공개 채팅']);
+  if (v.allyChat) tabs.push(['ally', '🤝 동맹 대화']);
+  if (v.ghostChat) tabs.push(['ghost', '👻 유령 채팅']);
+  if (v.isWatcher && v.allyChats && v.allyChats.length) tabs.push(['allyall', '동맹 대화 열람']);
+  if (v.watchChat) tabs.push(['watch', '👀 관전 채팅']);
+  if (v.phase === 'ended') tabs.push(['bags', '가방 공개']);
+  if (!S.tab || !tabs.some((t) => t[0] === S.tab)) S.tab = v.me && v.phase !== 'lobby' ? 'mine' : v.isWatcher && v.phase !== 'lobby' ? 'host' : 'pub';
+  put('tabs', tabs.map(([k, n]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join(''));
+  document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; render(); }));
+  const logLine = (e) => `<div class="${esc(e.kind || '')}"><span class="t">${e.turn ? e.turn + 'T' : '—'}</span>${esc(e.text)}</div>`;
+  const chatLine = (m) => `<div><span class="t">${m.turn ? m.turn + 'T' : '—'}</span><b>${m.from ? `[${m.from}번] ` : ''}${esc(m.name)}</b> ${esc(m.text)}</div>`;
+  let html = '', chan = null;
+  if (S.tab === 'pub') html = v.pub.map(logLine).join('');
+  if (S.tab === 'mine') html = v.me.log.map(logLine).join('');
+  if (S.tab === 'host') html = v.hostLog.map(logLine).join('');
+  if (S.tab === 'chat') { html = v.chat.map(chatLine).join('') || '<p class="muted">아직 대화가 없습니다.</p>'; chan = v.isWatcher ? null : 'public'; }
+  if (S.tab === 'ally') { html = v.allyChat.map(chatLine).join('') || '<p class="muted">동맹에게만 보이는 대화입니다.</p>'; chan = 'ally'; }
+  if (S.tab === 'ghost') { html = v.ghostChat.map(chatLine).join('') || '<p class="muted">유령끼리만 보이는 대화입니다. 능력과 무기를 밝혀도 괜찮아요.</p>'; chan = v.isWatcher ? null : 'ghost'; }
+  if (S.tab === 'watch') { html = v.watchChat.map(chatLine).join('') || '<p class="muted">관전자끼리 보는 채팅입니다. 참가자에게는 게임이 끝난 뒤에 보입니다.</p>'; chan = v.isWatcher ? 'watch' : null; }
+  if (S.tab === 'allyall') html = v.allyChats.map((c) => `<div class="phase">${c.pair.map((n) => n + '번').join(' & ')}</div>` + c.msgs.map(chatLine).join('')).join('');
+  if (S.tab === 'bags') html = `<div class="scroll"><table class="god"><tbody>${chunk(v.bags, 5).map((r) => `<tr>${r.map((b) => `<td class="mono">${b.n}</td><td>${esc(b.w)}${b.by ? ` <span class="muted">(${b.by}번)</span>` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const box = $('#logbox');
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  if (put('logbox', html) && (atBottom || S.lastTab !== S.tab)) box.scrollTop = box.scrollHeight;
+  S.lastTab = S.tab;
+  const cb = $('#chatbox'); cb.hidden = !chan; S.chatCh = chan;
+}
+const chunk = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+
+renderHome();
+</script>
+</body>
+</html>

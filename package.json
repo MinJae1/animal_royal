@@ -1,0 +1,8 @@
+{
+  "name": "animal-royale",
+  "version": "1.0.0",
+  "description": "동물 배틀로얄 - 다중 접속 웹 게임",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
